@@ -1,0 +1,28 @@
+{
+	"name": "adf-caresync-abdur",
+	"properties": {
+		"globalParameters": {
+			"email_recipients": {
+				"type": "string",
+				"value": "ar97rahim@gmail.com"
+			},
+			"logic_apps_url": {
+				"type": "string",
+				"value": "https://prod-13.indiasouthcentral.logic.azure.com:443/workflows/736d24fbc47e450788a52616d37ad23d/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=_0kh8lN8OSn9cnbTxfeOIO1Fdv3Uy_FYfYDT9qh_na8"
+			},
+			"environment": {
+				"type": "string",
+				"value": "PROD"
+			},
+			"project_name": {
+				"type": "string",
+				"value": "CARESYNC"
+			},
+			"support_email": {
+				"type": "string",
+				"value": "abdur.support@xyz.com"
+			}
+		}
+	},
+	"location": "indiasouthcentral"
+}

@@ -1,0 +1,11 @@
+test_name,year,month,month_name,quarter_name,total_tests,abnormal_test_count,critical_test_count,abnormal_rate_pct,critical_rate_pct,prev_month_abnormal_rate_pct,abnormal_rate_change_pct
+Basic Metabolic Panel,2025,1,January,Q1,129,25,18,19.38,13.95,null,null
+Basic Metabolic Panel,2025,2,February,Q1,121,30,11,24.79,9.09,19.38,5.41
+Basic Metabolic Panel,2025,3,March,Q1,127,33,6,25.98,4.72,24.79,1.19
+Basic Metabolic Panel,2025,4,April,Q2,118,29,7,24.58,5.93,25.98,-1.40
+Basic Metabolic Panel,2025,5,May,Q2,132,24,12,18.18,9.09,24.58,-6.40
+Basic Metabolic Panel,2025,6,June,Q2,117,26,10,22.22,8.55,18.18,4.04
+Basic Metabolic Panel,2025,7,July,Q3,124,26,8,20.97,6.45,22.22,-1.25
+Basic Metabolic Panel,2025,8,August,Q3,144,32,12,22.22,8.33,20.97,1.25
+Basic Metabolic Panel,2025,9,September,Q3,135,23,15,17.04,11.11,22.22,-5.18
+Basic Metabolic Panel,2025,10,October,Q4,125,29,10,23.20,8.00,17.04,6.16

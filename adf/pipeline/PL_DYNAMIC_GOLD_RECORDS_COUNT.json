@@ -1,0 +1,380 @@
+{
+	"name": "PL_DYNAMIC_GOLD_RECORDS_COUNT",
+	"properties": {
+		"description": "getting records count from web activity with authentication",
+		"activities": [
+			{
+				"name": "Get_Job_id",
+				"type": "WebActivity",
+				"dependsOn": [
+					{
+						"activity": "Get_Databricks_PAT",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "GET",
+					"headers": {
+						"Authorization": {
+							"value": "@concat(\n    'Bearer ',\n    activity('Get_Databricks_PAT').output.value\n)",
+							"type": "Expression"
+						},
+						"Accept": "application/json"
+					},
+					"url": {
+						"value": "@concat(' https://adb-7405616476980002.2.azuredatabricks.net/api/2.2/jobs/runs/get?run_id=', pipeline().parameters.run_id)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Get_Databricks_PAT",
+				"type": "WebActivity",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": true,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "GET",
+					"headers": {
+						"Accept": "application/json"
+					},
+					"url": {
+						"value": "https://keyVault4Caresync.vault.azure.net/secrets/adb-token?api-version=7.4",
+						"type": "Expression"
+					},
+					"authentication": {
+						"type": "MSI",
+						"resource": "https://vault.azure.net"
+					}
+				}
+			},
+			{
+				"name": "Get_Job_Inner_run_id",
+				"type": "WebActivity",
+				"dependsOn": [
+					{
+						"activity": "Get_Job_id",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "GET",
+					"headers": {
+						"Authorization": {
+							"value": "@concat(\n    'Bearer ',\n    activity('Get_Databricks_PAT').output.value\n)",
+							"type": "Expression"
+						},
+						"Accept": "application/json"
+					},
+					"url": {
+						"value": "@concat(\n    'https://adb-7405616476980002.2.azuredatabricks.net/api/2.2/jobs/runs/list?job_id=',\n    string(activity('Get_Job_id').output.tasks[0].run_job_task.job_id),\n    '&limit=25',\n    '&expand_tasks=false',\n    '&start_time_from=',\n    string(activity('Get_Job_id').output.start_time),\n    '&start_time_to=',\n    string(activity('Get_Job_id').output.end_time)\n)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Get_Job_Run_Task_Key",
+				"type": "WebActivity",
+				"dependsOn": [
+					{
+						"activity": "Filter Gold Task id",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "GET",
+					"headers": {
+						"Authorization": {
+							"value": "@concat(\n    'Bearer ',\n    activity('Get_Databricks_PAT').output.value\n)",
+							"type": "Expression"
+						},
+						"Accept": "application/json"
+					},
+					"url": {
+						"value": "@concat(\n    'https://adb-7405616476980002.2.azuredatabricks.net/api/2.2/jobs/runs/get?run_id=',\n    string(activity('Filter Gold Task id').output.Value[0].run_id)\n)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Until_Gold_Completed",
+				"type": "Until",
+				"dependsOn": [
+					{
+						"activity": "Get_Job_Run_Task_Key",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@or(\n    equals(variables('v_gold_lifecycle'), 'TERMINATED'),\n    or(\n        equals(variables('v_gold_lifecycle'), 'SKIPPED'),\n        equals(variables('v_gold_lifecycle'), 'INTERNAL_ERROR')\n    )\n)",
+						"type": "Expression"
+					},
+					"activities": [
+						{
+							"name": "Get_Gold_Task_Status",
+							"type": "WebActivity",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"method": "GET",
+								"headers": {
+									"Authorization": {
+										"value": "@concat(\n    'Bearer ',\n    activity('Get_Databricks_PAT').output.value\n)",
+										"type": "Expression"
+									},
+									"Accept": "application/json"
+								},
+								"url": {
+									"value": "@concat(\n    'https://adb-7405616476980002.2.azuredatabricks.net/api/2.2/jobs/runs/get?run_id=',\n    string(activity('Get_Job_Run_Task_Key').output.tasks[0].run_id)\n)",
+									"type": "Expression"
+								}
+							}
+						},
+						{
+							"name": "Set_Gold_Lifecycle",
+							"type": "SetVariable",
+							"dependsOn": [
+								{
+									"activity": "Get_Gold_Task_Status",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"variableName": "v_gold_lifecycle",
+								"value": {
+									"value": "@activity('Get_Gold_Task_Status').output.state.life_cycle_state",
+									"type": "Expression"
+								}
+							}
+						},
+						{
+							"name": "Set_Gold_Result",
+							"type": "SetVariable",
+							"dependsOn": [
+								{
+									"activity": "Set_Gold_Lifecycle",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"variableName": "v_gold_result",
+								"value": {
+									"value": "@string(\n    coalesce(\n        activity('Get_Gold_Task_Status')?.output?.state?.result_state,\n        'UNKNOWN'\n    )\n)",
+									"type": "Expression"
+								}
+							}
+						},
+						{
+							"name": "Wait1",
+							"type": "Wait",
+							"dependsOn": [
+								{
+									"activity": "Set_Gold_Result",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"userProperties": [],
+							"typeProperties": {
+								"waitTimeInSeconds": 20
+							}
+						}
+					],
+					"timeout": "06:00:00"
+				}
+			},
+			{
+				"name": "If_Gold_Success",
+				"type": "IfCondition",
+				"dependsOn": [
+					{
+						"activity": "Until_Gold_Completed",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@and(\n    equals(variables('v_gold_lifecycle'), 'TERMINATED'),\n    equals(variables('v_gold_result'), 'SUCCESS')\n)",
+						"type": "Expression"
+					},
+					"ifFalseActivities": [
+						{
+							"name": "Fail1",
+							"type": "Fail",
+							"dependsOn": [],
+							"userProperties": [],
+							"typeProperties": {
+								"message": {
+									"value": "@concat(\n    'Gold notebook did not succeed. Lifecycle: ',\n    variables('v_gold_lifecycle'),\n    ', Result: ',\n    variables('v_gold_result')\n)",
+									"type": "Expression"
+								},
+								"errorCode": "500"
+							}
+						}
+					],
+					"ifTrueActivities": [
+						{
+							"name": "Set Gold Output",
+							"type": "SetVariable",
+							"dependsOn": [
+								{
+									"activity": "Get_Gold_Task_Output",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"variableName": "pipelineReturnValue",
+								"value": [
+									{
+										"key": "gold_output",
+										"value": {
+											"type": "Expression",
+											"content": "@activity('Get_Gold_Task_Output').output.notebook_output.result"
+										}
+									}
+								],
+								"setSystemVariable": true
+							}
+						},
+						{
+							"name": "Get_Gold_Task_Output",
+							"type": "WebActivity",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"method": "GET",
+								"headers": {
+									"Authorization": {
+										"value": "@concat(\n    'Bearer ',\n    activity('Get_Databricks_PAT').output.value\n)",
+										"type": "Expression"
+									},
+									"Accept": "application/json"
+								},
+								"url": {
+									"value": "@concat(\n    'https://adb-7405616476980002.2.azuredatabricks.net/api/2.2/jobs/runs/get-output?run_id=',\n    string(activity('Get_Job_Run_Task_Key').output.tasks[0].run_id)\n)",
+									"type": "Expression"
+								}
+							}
+						}
+					]
+				}
+			},
+			{
+				"name": "Filter Gold Task id",
+				"type": "Filter",
+				"dependsOn": [
+					{
+						"activity": "Get_Job_Inner_run_id",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('Get_Job_Inner_run_id').output.runs",
+						"type": "Expression"
+					},
+					"condition": {
+						"value": "@equals(string(item().trigger_info.run_id), string(activity('Get_Job_id').output.run_id))",
+						"type": "Expression"
+					}
+				}
+			}
+		],
+		"parameters": {
+			"run_id": {
+				"type": "string"
+			}
+		},
+		"variables": {
+			"v_gold_lifecycle": {
+				"type": "String"
+			},
+			"v_gold_result": {
+				"type": "String"
+			}
+		},
+		"annotations": []
+	}
+}

@@ -1,0 +1,106 @@
+{
+	"name": "PL_SEND_EMAIL",
+	"properties": {
+		"activities": [
+			{
+				"name": "Lookup_CARESYNC_Notification_Data",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": {
+							"value": "\nWITH RunRows AS\n(\n    SELECT\n        a.audit_id,\n        a.adf_run_id,\n        a.table_id,\n        COALESCE(\n            NULLIF(c.source_table_name, ''),\n            NULLIF(c.gold_table_name, ''),\n            NULLIF(c.silver_table_name, ''),\n            NULLIF(c.bronze_table_name, '')\n        ) AS entity_name,\n        c.source_system,\n        c.load_type,\n        a.stage,\n        a.status AS execution_status,\n        ISNULL(a.records_written, 0) AS records_written,\n        a.start_time,\n        a.end_time\n    FROM ctrl.audit_log AS a\n    INNER JOIN ctrl.table_config AS c\n        ON a.table_id = c.table_id\n    WHERE a.adf_run_id = '@{pipeline().parameters.adf_run_id}'\n),\nStats AS\n(\n    SELECT\n        COUNT(DISTINCT table_id) AS total_entities,\n\n        COUNT(DISTINCT CASE\n            WHEN UPPER(execution_status) = 'SUCCESS'\n            THEN table_id END) AS successful_entities,\n\n        COUNT(DISTINCT CASE\n            WHEN UPPER(execution_status) IN ('FAILED', 'FAILURE', 'ERROR')\n            THEN table_id END) AS failed_entities,\n\n        COUNT(DISTINCT CASE\n            WHEN UPPER(execution_status) = 'SKIPPED'\n            THEN table_id END) AS skipped_entities,\n\n        SUM(records_written) AS total_records_processed,\n        MIN(start_time) AS start_time_utc,\n        MAX(end_time) AS end_time_utc\n    FROM RunRows\n)\nSELECT\n    CASE\n        WHEN total_entities = 0 THEN 'UNKNOWN'\n        WHEN failed_entities > 0 THEN 'FAILED'\n        WHEN skipped_entities > 0 THEN 'PARTIAL_SUCCESS'\n        ELSE 'SUCCESS'\n    END AS execution_status,\n\n    total_entities,\n    successful_entities,\n    failed_entities,\n    skipped_entities,\n\n    ISNULL(total_records_processed, 0)\n        AS total_records_processed,\n\n    CONVERT(VARCHAR(10), start_time_utc, 23)\n        AS execution_date,\n\n    CONVERT(VARCHAR(33), start_time_utc, 126)\n        AS start_time_utc,\n\n    CONVERT(VARCHAR(33), end_time_utc, 126)\n        AS end_time_utc,\n\n    CASE\n        WHEN start_time_utc IS NULL OR end_time_utc IS NULL\n            THEN 'N/A'\n        ELSE CONCAT(\n            DATEDIFF(SECOND, start_time_utc, end_time_utc) / 3600,\n            ':',\n            RIGHT('0' + CAST(\n                (DATEDIFF(SECOND, start_time_utc, end_time_utc) % 3600) / 60\n                AS VARCHAR(2)), 2),\n            ':',\n            RIGHT('0' + CAST(\n                DATEDIFF(SECOND, start_time_utc, end_time_utc) % 60\n                AS VARCHAR(2)), 2)\n        )\n    END AS total_duration,\n\n    (\n        SELECT\n            entity_name,\n            source_system,\n            load_type,\n            records_written AS records_processed,\n            execution_status,\n            CASE\n                WHEN UPPER(execution_status) IN ('FAILED', 'FAILURE', 'ERROR')\n                THEN 'Failure details are not stored in ctrl.audit_log.'\n                ELSE ''\n            END AS error_message\n        FROM RunRows\n        ORDER BY table_id\n        FOR JSON PATH\n    ) AS entity_details,\n\n    JSON_QUERY((\n        SELECT\n            '' AS failed_activity,\n            CASE WHEN failed_entities > 0\n                THEN 'NOT_CAPTURED' ELSE '' END AS error_code,\n            CASE WHEN failed_entities > 0\n                THEN 'Failure details are not stored in ctrl.audit_log.'\n                ELSE '' END AS error_message\n        FOR JSON PATH, WITHOUT_ARRAY_WRAPPER\n    )) AS error_details,\n\n    CASE\n        WHEN total_entities = 0 THEN 'No audit records found for this run.'\n        WHEN failed_entities > 0 THEN 'One or more entities failed during execution.'\n        WHEN skipped_entities > 0 THEN 'Execution completed with skipped entities.'\n        ELSE CONCAT(\n            'All ', total_entities,\n            ' entities completed successfully. Total records processed: ',\n            ISNULL(total_records_processed, 0), '.'\n        )\n    END AS execution_summary\n\nFROM Stats;",
+							"type": "Expression"
+						},
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "DS_Source_AzureSqlTable",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": true
+				}
+			},
+			{
+				"name": "Web_Send_Notification",
+				"type": "WebActivity",
+				"dependsOn": [
+					{
+						"activity": "Set_Email_Full_Body",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"headers": {
+						"Content-Type": "application/json"
+					},
+					"url": {
+						"value": "@pipeline().globalParameters.logic_apps_url",
+						"type": "Expression"
+					},
+					"body": {
+						"value": "@variables('Email_Full_Body')",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Set_Email_Full_Body",
+				"type": "SetVariable",
+				"dependsOn": [
+					{
+						"activity": "Lookup_CARESYNC_Notification_Data",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "Email_Full_Body",
+					"value": {
+						"value": "\n{\n  \"environment\": \"@{pipeline().globalParameters.environment}\",\n  \"project_name\": \"@{pipeline().globalParameters.project_name}\",\n  \"pipeline_name\": \"@{pipeline().Pipeline}\",\n  \"execution_status\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.execution_status}\",\n  \"execution_date\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.execution_date}\",\n  \"start_time_utc\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.start_time_utc}\",\n  \"end_time_utc\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.end_time_utc}\",\n  \"total_duration\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.total_duration}\",\n  \"adf_run_id\": \"@{pipeline().RunId}\",\n\n  \"total_entities\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.total_entities}\",\n  \"successful_entities\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.successful_entities}\",\n  \"failed_entities\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.failed_entities}\",\n  \"skipped_entities\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.skipped_entities}\",\n  \"total_records_processed\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.total_records_processed}\",\n\n  \"entity_details\": @{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.entity_details},\n\n  \"execution_summary\": \"@{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.execution_summary}\",\n  \"error_details\": @{activity('Lookup_CARESYNC_Notification_Data').output.firstRow.error_details},\n\n  \"support_email\": \"@{pipeline().globalParameters.support_email}\",\n  \"email_recipients\": \"@{pipeline().globalParameters.email_recipients}\",\n  \"notification_type\": \"PIPELINE_EXECUTION\"\n}\n",
+						"type": "Expression"
+					}
+				}
+			}
+		],
+		"parameters": {
+			"adf_run_id": {
+				"type": "string",
+				"defaultValue": "b6973c1d-b777-4203-bdf6-86e9acffab4d"
+			}
+		},
+		"variables": {
+			"Email_Full_Body": {
+				"type": "String"
+			}
+		},
+		"annotations": []
+	}
+}

@@ -1,0 +1,11 @@
+hospital_id,hospital_name,summary_date,day_name,is_weekend,total_tests,unique_patients_tested,active_doctor_count,abnormal_test_count,critical_test_count,abnormal_rate_pct,critical_rate_pct,prev_day_total_tests,test_volume_change_pct
+1,Austin General Hospital,2025-01-01,Wednesday,false,1,1,1,1,0,100.00,0.00,null,null
+1,Austin General Hospital,2025-01-02,Thursday,false,1,1,1,0,0,0.00,0.00,1,0.00
+1,Austin General Hospital,2025-01-04,Saturday,true,1,1,1,1,0,100.00,0.00,1,0.00
+1,Austin General Hospital,2025-01-06,Monday,false,1,1,1,1,0,100.00,0.00,1,0.00
+1,Austin General Hospital,2025-01-14,Tuesday,false,2,2,2,0,0,0.00,0.00,1,100.00
+1,Austin General Hospital,2025-01-15,Wednesday,false,1,1,1,0,0,0.00,0.00,2,-50.00
+1,Austin General Hospital,2025-01-17,Friday,false,3,3,3,0,0,0.00,0.00,1,200.00
+1,Austin General Hospital,2025-01-19,Sunday,true,2,2,2,0,0,0.00,0.00,3,-33.33
+1,Austin General Hospital,2025-01-21,Tuesday,false,1,1,1,0,0,0.00,0.00,2,-50.00
+1,Austin General Hospital,2025-01-24,Friday,false,1,1,1,0,1,0.00,100.00,1,0.00

@@ -1,0 +1,11 @@
+patient_id,first_name,last_name,date_of_birth,age,gender,city,state,hospital_id,hospital_name,insurance_provider_id,insurance_provider_name,total_tests,abnormal_test_count,critical_test_count,last_test_date
+1,Mary,Jones,1965-09-10,61,M,Houston,TX,3,Houston Regional Hospital,5,Medicare Government Plan,2,0,0,2025-03-13
+2,Mary,Johnson,2020-02-07,6,F,Dallas,TX,2,Dallas Medical Center,8,Kaiser Permanente Select,1,1,0,2026-01-02
+3,Mary,Jackson,1969-10-12,57,M,Houston,TX,3,Houston Regional Hospital,11,TRICARE Military Health,1,1,0,2025-01-04
+4,Mary,Thomas,2009-03-21,17,F,San Antonio,TX,4,San Antonio Community Hospital,14,WellCare Advantage,2,0,0,2026-01-26
+5,Mary,Gonzalez,2006-10-06,20,M,Fort Worth,TX,5,Fort Worth Health Center,17,EmblemHealth Choice,1,0,0,2025-07-13
+6,Mary,Martinez,1960-11-07,66,F,Phoenix,AZ,6,Phoenix Care Center,20,SunLife Regional Health,2,0,0,2025-12-27
+7,Mary,Miller,1992-10-30,34,M,Denver,CO,7,Denver Memorial Hospital,23,Baylor Scott Health Plan,1,0,0,2025-07-01
+8,Mary,Brown,2011-11-03,15,F,Seattle,WA,8,Seattle General Hospital,1,BlueShield Health,2,0,0,2025-11-24
+9,Mary,Smith,1950-10-17,76,M,Portland,OR,9,Portland Medical Center,4,Cigna Health Partners,2,0,0,2025-06-11
+10,Mary,Moore,2014-03-17,12,F,Chicago,IL,10,Chicago Regional Hospital,7,Humana Care Plus,1,1,0,2025-03-13

@@ -1,0 +1,17 @@
+# Python virtual environments & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Node & Vite build outputs
+node_modules/
+dashboard/node_modules/
+dashboard/dist/
+.vite/
+
+# Local OS & editor files
+.DS_Store
+Thumbs.db
+.env
+.env.local

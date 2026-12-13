@@ -1,0 +1,256 @@
+{
+    "definition": {
+        "metadata": {
+            "notes": {}
+        },
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "triggers": {
+            "When_an_HTTP_request_is_received": {
+                "type": "Request",
+                "kind": "Http",
+                "inputs": {
+                    "method": "POST",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "environment": {
+                                "type": "string"
+                            },
+                            "project_name": {
+                                "type": "string"
+                            },
+                            "pipeline_name": {
+                                "type": "string"
+                            },
+                            "execution_status": {
+                                "type": "string"
+                            },
+                            "execution_date": {
+                                "type": "string"
+                            },
+                            "start_time_utc": {
+                                "type": "string"
+                            },
+                            "end_time_utc": {
+                                "type": "string"
+                            },
+                            "total_duration": {
+                                "type": "string"
+                            },
+                            "adf_run_id": {
+                                "type": "string"
+                            },
+                            "total_entities": {
+                                "type": "integer"
+                            },
+                            "successful_entities": {
+                                "type": "integer"
+                            },
+                            "failed_entities": {
+                                "type": "integer"
+                            },
+                            "skipped_entities": {
+                                "type": "integer"
+                            },
+                            "total_records_processed": {
+                                "type": "integer"
+                            },
+                            "entity_details": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "entity_name": {
+                                            "type": "string"
+                                        },
+                                        "source_system": {
+                                            "type": "string"
+                                        },
+                                        "load_type": {
+                                            "type": "string"
+                                        },
+                                        "records_processed": {
+                                            "type": "integer"
+                                        },
+                                        "execution_status": {
+                                            "type": "string"
+                                        },
+                                        "error_message": {}
+                                    },
+                                    "required": [
+                                        "entity_name",
+                                        "source_system",
+                                        "load_type",
+                                        "records_processed",
+                                        "execution_status",
+                                        "error_message"
+                                    ]
+                                }
+                            },
+                            "execution_summary": {
+                                "type": "string"
+                            },
+                            "error_details": {
+                                "type": "object",
+                                "properties": {
+                                    "failed_activity": {},
+                                    "error_code": {},
+                                    "error_message": {}
+                                }
+                            },
+                            "support_email": {
+                                "type": "string"
+                            },
+                            "email_recipients": {
+                                "type": "string"
+                            },
+                            "notification_type": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "actions": {
+            "Send_email_(V2)": {
+                "type": "ApiConnection",
+                "inputs": {
+                    "host": {
+                        "connection": {
+                            "name": "@parameters('$connections')['gmail']['connectionId']"
+                        }
+                    },
+                    "method": "post",
+                    "body": {
+                        "To": "@triggerBody()?['email_recipients']",
+                        "Subject": "@{outputs('Compose_Email_Subject')}",
+                        "Body": "<p class=\"editor-paragraph\">@{outputs('Compose_Email_Body')}</p>"
+                    },
+                    "path": "/v2/Mail"
+                },
+                "runAfter": {
+                    "Compose_Email_Body": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Subject": {
+                "type": "Compose",
+                "inputs": "@concat(\n  '[',\n  triggerBody()?['environment'],\n  '] ',\n  triggerBody()?['project_name'],\n  ' | Pipeline Execution - ',\n  replace(\n    triggerBody()?['execution_status'],\n    '_',\n    ' '\n  )\n)",
+                "runAfter": {}
+            },
+            "Create_HTML_table": {
+                "type": "Table",
+                "inputs": {
+                    "from": "@triggerBody()?['entity_details']",
+                    "format": "HTML"
+                },
+                "runAfter": {
+                    "Compose_Email_Subject": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Body": {
+                "type": "Compose",
+                "inputs": "@concat(\n  outputs('Compose_Email_Header'),\n  outputs('Compose_Email_Metadata'),\n  '<tr><td style=\"padding:0 30px 12px;\"><div style=\"font-size:16px;font-weight:bold;color:#12304A;border-bottom:2px solid #E2E8F0;padding-bottom:10px;\">02 | Data Ingestion Details</div></td></tr>',\n  '<tr><td style=\"padding:0 30px 24px;\">',\n  outputs('Compose_Styled_Entity_Table'),\n  '</td></tr>',\n  outputs('Compose_Email_Statistics'),\n  outputs('Compose_Email_Outcome'),\n  outputs('Compose_Email_Footer')\n)",
+                "runAfter": {
+                    "Compose_Email_Header": [
+                        "Succeeded"
+                    ],
+                    "Compose_Styled_Entity_Table": [
+                        "Succeeded"
+                    ],
+                    "Compose_Email_Metadata": [
+                        "Succeeded"
+                    ],
+                    "Compose_Email_Statistics": [
+                        "Succeeded"
+                    ],
+                    "Compose_Email_Outcome": [
+                        "Succeeded"
+                    ],
+                    "Compose_Email_Footer": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Styled_Entity_Table": {
+                "type": "Compose",
+                "inputs": "@replace(\n  replace(\n    replace(\n      body('Create_HTML_Table'),\n      '<table>',\n      '<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;\">'\n    ),\n    '<th>',\n    '<th style=\"background-color:#163A5F;color:#FFFFFF;padding:12px 10px;text-align:left;border:1px solid #D9E2EC;font-size:12px;\">'\n  ),\n  '<td>',\n  '<td style=\"padding:11px 10px;border:1px solid #D9E2EC;color:#334155;font-size:13px;\">'\n)",
+                "runAfter": {
+                    "Create_HTML_table": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Header": {
+                "type": "Compose",
+                "inputs": "@concat(\n'<html><body style=\"margin:0;padding:20px;background:#F1F5F9;font-family:Arial,sans-serif;color:#263445;\">',\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:800px;background:#FFFFFF;border:1px solid #E2E8F0;\">',\n'<tr><td style=\"background:#12304A;padding:28px 30px;color:#FFFFFF;\">',\n'<div style=\"font-size:24px;font-weight:bold;\">CARESYNC</div>',\n'<div style=\"font-size:11px;color:#B9CCDD;padding-top:6px;\">DATA PLATFORM | OPERATIONS</div>',\n'</td></tr>',\n'<tr><td style=\"padding:28px 30px 12px;\">',\n'<div style=\"font-size:22px;font-weight:bold;color:#12304A;\">Pipeline Execution Report</div>',\n'<div style=\"font-size:13px;color:#64748B;padding-top:7px;\">Automated data ingestion monitoring notification</div>',\n'</td></tr>',\n'<tr><td style=\"padding:12px 30px 20px;\">',\n'<span style=\"padding:10px 16px;font-weight:bold;font-size:13px;background:',\nif(equals(triggerBody()?['execution_status'],'SUCCESS'),'#DCFCE7',if(equals(triggerBody()?['execution_status'],'FAILED'),'#FEE2E2','#FEF3C7')),\n';color:',\nif(equals(triggerBody()?['execution_status'],'SUCCESS'),'#166534',if(equals(triggerBody()?['execution_status'],'FAILED'),'#991B1B','#92400E')),\n';\">',\nreplace(coalesce(triggerBody()?['execution_status'],'UNKNOWN'),'_',' '),\n'</span></td></tr>',\n'<tr><td style=\"padding:0 30px 22px;font-size:14px;line-height:1.7;color:#475569;\">',\n'Hello Data Operations Team,<br/><br/>',\n'The CARESYNC data ingestion pipeline execution report is provided below.',\n'</td></tr>'\n)",
+                "runAfter": {
+                    "Compose_Styled_Entity_Table": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Metadata": {
+                "type": "Compose",
+                "inputs": "@concat(\n'<tr><td style=\"padding:0 30px 12px;\">',\n'<div style=\"font-size:16px;font-weight:bold;color:#12304A;border-bottom:2px solid #E2E8F0;padding-bottom:10px;\">01 | Pipeline Execution Summary</div>',\n'</td></tr>',\n'<tr><td style=\"padding:0 30px 24px;\">',\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;\">',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">Environment</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['environment'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">Project</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['project_name'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">Pipeline Name</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['pipeline_name'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">Execution Date</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['execution_date'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">Start Time (UTC)</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['start_time_utc'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">End Time (UTC)</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['end_time_utc'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">Duration</td><td style=\"padding:11px;border:1px solid #E2E8F0;\">',\ncoalesce(triggerBody()?['total_duration'],'N/A'),'</td></tr>',\n\n'<tr><td style=\"background:#F1F5F9;padding:11px;border:1px solid #E2E8F0;font-weight:bold;\">ADF Run ID</td><td style=\"padding:11px;border:1px solid #E2E8F0;font-size:12px;\">',\ncoalesce(triggerBody()?['adf_run_id'],'N/A'),'</td></tr>',\n\n'</table></td></tr>'\n)",
+                "runAfter": {
+                    "Compose_Styled_Entity_Table": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Statistics": {
+                "type": "Compose",
+                "inputs": "@concat(\n'<tr><td style=\"padding:0 30px 12px;\">',\n'<div style=\"font-size:16px;font-weight:bold;color:#12304A;border-bottom:2px solid #E2E8F0;padding-bottom:10px;\">03 | Processing Statistics</div>',\n'</td></tr>',\n'<tr><td style=\"padding:0 30px 24px;\">',\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;\">',\n\n'<tr><td style=\"padding:13px;border:1px solid #E2E8F0;background:#F1F5F9;\">Total Entities</td>',\n'<td style=\"padding:13px;border:1px solid #E2E8F0;font-weight:bold;\">',\nstring(coalesce(triggerBody()?['total_entities'],0)),'</td>',\n\n'<td style=\"padding:13px;border:1px solid #E2E8F0;background:#F1F5F9;\">Successful</td>',\n'<td style=\"padding:13px;border:1px solid #E2E8F0;color:#15803D;font-weight:bold;\">',\nstring(coalesce(triggerBody()?['successful_entities'],0)),'</td></tr>',\n\n'<tr><td style=\"padding:13px;border:1px solid #E2E8F0;background:#F1F5F9;\">Failed</td>',\n'<td style=\"padding:13px;border:1px solid #E2E8F0;color:#DC2626;font-weight:bold;\">',\nstring(coalesce(triggerBody()?['failed_entities'],0)),'</td>',\n\n'<td style=\"padding:13px;border:1px solid #E2E8F0;background:#F1F5F9;\">Skipped</td>',\n'<td style=\"padding:13px;border:1px solid #E2E8F0;font-weight:bold;\">',\nstring(coalesce(triggerBody()?['skipped_entities'],0)),'</td></tr>',\n\n'<tr><td colspan=\"2\" style=\"padding:13px;border:1px solid #E2E8F0;background:#F1F5F9;font-weight:bold;\">Total Records Processed</td>',\n'<td colspan=\"2\" style=\"padding:13px;border:1px solid #E2E8F0;font-size:17px;font-weight:bold;color:#12304A;\">',\nstring(coalesce(triggerBody()?['total_records_processed'],0)),\n'</td></tr></table></td></tr>'\n)",
+                "runAfter": {
+                    "Compose_Styled_Entity_Table": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Outcome": {
+                "type": "Compose",
+                "inputs": "@concat(\n'<tr><td style=\"padding:0 30px 24px;\">',\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>',\n'<td style=\"padding:17px;background:#F1F5F9;border-left:4px solid #2563EB;\">',\n'<div style=\"font-size:15px;font-weight:bold;color:#12304A;padding-bottom:8px;\">04 | Execution Outcome</div>',\n'<div style=\"font-size:13px;line-height:1.7;color:#475569;\">',\ncoalesce(triggerBody()?['execution_summary'],'No execution summary provided.'),\n'</div></td></tr></table></td></tr>',\n\nif(\nor(\ngreater(int(coalesce(triggerBody()?['failed_entities'],0)),0),\nnot(equals(triggerBody()?['execution_status'],'SUCCESS'))\n),\nconcat(\n'<tr><td style=\"padding:0 30px 24px;\">',\n'<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>',\n'<td style=\"padding:17px;background:#FEF2F2;border-left:4px solid #DC2626;\">',\n'<div style=\"font-size:15px;font-weight:bold;color:#991B1B;padding-bottom:10px;\">05 | Exception Details</div>',\n'<div style=\"font-size:13px;line-height:1.8;color:#7F1D1D;\">',\n'<b>Failed Activity:</b> ',\ncoalesce(triggerBody()?['error_details']?['failed_activity'],'N/A'),\n'<br/><b>Error Code:</b> ',\ncoalesce(triggerBody()?['error_details']?['error_code'],'N/A'),\n'<br/><b>Error Message:</b> ',\ncoalesce(triggerBody()?['error_details']?['error_message'],'No error message provided.'),\n'</div></td></tr></table></td></tr>'\n),\n''\n)\n)",
+                "runAfter": {
+                    "Compose_Styled_Entity_Table": [
+                        "Succeeded"
+                    ]
+                }
+            },
+            "Compose_Email_Footer": {
+                "type": "Compose",
+                "inputs": "@concat(\n'<tr><td style=\"padding:0 30px 25px;font-size:13px;line-height:1.7;color:#475569;\">',\n'For operational assistance, please contact the Data Engineering Team.<br/><br/>',\n'Regards,<br/><b style=\"color:#12304A;\">Data Engineering &amp; Operations Team</b><br/>',\n'CARESYNC Data Platform</td></tr>',\n'<tr><td style=\"background:#12304A;padding:20px 30px;color:#D5E2ED;font-size:11px;line-height:1.8;\">',\n'<b style=\"color:#FFFFFF;\">CARESYNC | DATA PLATFORM</b><br/>',\n'Automated notification generated by the CARESYNC Data Platform.<br/>',\n'Support: ',coalesce(triggerBody()?['support_email'],'example@gmail.com'),\n'<br/>Please do not reply to this automated email.',\n'</td></tr>',\n'</table></body></html>'\n)",
+                "runAfter": {
+                    "Compose_Styled_Entity_Table": [
+                        "Succeeded"
+                    ]
+                }
+            }
+        },
+        "outputs": {},
+        "parameters": {
+            "$connections": {
+                "type": "Object",
+                "defaultValue": {}
+            }
+        }
+    },
+    "parameters": {
+        "$connections": {
+            "type": "Object",
+            "value": {
+                "gmail": {
+                    "id": "/subscriptions/3998a1e8-cdd1-4c5d-9dad-724444ca642b/providers/Microsoft.Web/locations/indiasouthcentral/managedApis/gmail",
+                    "connectionId": "/subscriptions/3998a1e8-cdd1-4c5d-9dad-724444ca642b/resourceGroups/rg-caresync/providers/Microsoft.Web/connections/gmail",
+                    "connectionName": "gmail",
+                    "connectionProperties": {}
+                }
+            }
+        }
+    }
+}

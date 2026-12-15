@@ -6,6 +6,7 @@ import LabSurveillance from "./pages/LabSurveillance";
 import HospitalOperations from "./pages/HospitalOperations";
 import PatientRisk from "./pages/PatientRisk";
 import Architecture from "./pages/Architecture";
+import AboutBuilder from "./pages/AboutBuilder";
 
 function AppRoutes() {
   const { loading, error } = useDashboard();
@@ -37,6 +38,7 @@ function AppRoutes() {
         <Route path="/hospital-operations" element={<HospitalOperations />} />
         <Route path="/patient-risk" element={<PatientRisk />} />
         <Route path="/architecture" element={<Architecture />} />
+        <Route path="/about" element={<AboutBuilder />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
